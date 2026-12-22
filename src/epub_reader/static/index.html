@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leitor EPUB</title>
+<link rel="stylesheet" href="/static/reader.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">📖</span>
+    <span class="brand-name">Leitor EPUB</span>
+  </div>
+  <div class="header-user" id="header-user" hidden>
+    <span id="user-label"></span>
+    <button id="logout-btn" class="btn btn-ghost" type="button">Sair</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ AUTENTICAÇÃO ============ -->
+  <section id="view-auth" class="view">
+    <div class="auth-card">
+      <h1>Bem-vindo à sua biblioteca</h1>
+      <p class="muted">Entre para ler seus EPUBs — capítulos, progresso e anotações salvos por livro.</p>
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="auth-tab active" type="button">Entrar</button>
+        <button id="tab-register" class="auth-tab" type="button">Criar conta</button>
+      </div>
+      <form id="auth-form">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" placeholder="voce@exemplo.com" autocomplete="username" required>
+        <label for="password">Senha</label>
+        <input id="password" type="password" placeholder="••••••••" autocomplete="current-password" required>
+        <p id="auth-error" class="error" hidden></p>
+        <button id="auth-submit" class="btn btn-primary btn-block" type="submit">Entrar</button>
+      </form>
+      <p class="muted small">O primeiro usuário criado precisa ser promovido a <code>admin</code> no banco para poder enviar EPUBs.</p>
+    </div>
+  </section>
+
+  <!-- ============ BIBLIOTECA ============ -->
+  <section id="view-library" class="view" hidden>
+    <div class="library-toolbar">
+      <div class="stats" id="stats">
+        <div class="stat"><span class="stat-value" id="stat-total">0</span><span class="stat-label">livros</span></div>
+        <div class="stat"><span class="stat-value" id="stat-reading">0</span><span class="stat-label">em leitura</span></div>
+        <div class="stat"><span class="stat-value" id="stat-done">0</span><span class="stat-label">concluídos</span></div>
+      </div>
+      <div class="library-controls">
+        <input id="search" type="search" placeholder="Buscar por título ou autor…" aria-label="Buscar livros">
+        <select id="sort" aria-label="Ordenar">
+          <option value="title">Título (A–Z)</option>
+          <option value="author">Autor (A–Z)</option>
+          <option value="recent">Mais recentes</option>
+          <option value="progress">Progresso</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="upload-zone" class="upload-zone" hidden>
+      <p><strong>Enviar EPUB</strong> — arraste o arquivo aqui ou</p>
+      <label class="btn btn-primary" for="epub-file">Escolher arquivo .epub</label>
+      <input id="epub-file" type="file" accept=".epub" hidden>
+      <p id="upload-status" class="muted small"></p>
+    </div>
+
+    <div id="book-grid" class="book-grid"></div>
+    <div id="library-empty" class="empty-state" hidden>
+      <p class="empty-icon" aria-hidden="true">📚</p>
+      <h2>Nenhum livro por aqui ainda</h2>
+      <p class="muted">Peça a um administrador para enviar seu primeiro EPUB.</p>
+    </div>
+  </section>
+
+  <!-- ============ LEITOR ============ -->
+  <section id="view-reader" class="view reader-view" hidden>
+    <header class="reader-header">
+      <button id="back-btn" class="btn btn-ghost" type="button" title="Voltar à biblioteca">← Biblioteca</button>
+      <div class="reader-book-info">
+        <h1 id="reader-title"></h1>
+        <span id="reader-author" class="muted"></span>
+      </div>
+      <div class="reader-progress" title="Progresso do livro">
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <span id="progress-text" class="muted small">0%</span>
+      </div>
+      <div class="reader-actions">
+        <button id="toc-btn" class="icon-btn" type="button" title="Sumário">☰</button>
+        <button id="bookmark-btn" class="icon-btn" type="button" title="Marcar página">🔖</button>
+        <button id="settings-btn" class="icon-btn" type="button" title="Configurações de leitura">⚙</button>
+      </div>
+    </header>
+
+    <div class="reader-layout">
+      <aside id="toc-sidebar" class="toc-sidebar" aria-label="Sumário">
+        <div class="sidebar-head">
+          <h2>Sumário</h2>
+          <button id="toc-close" class="icon-btn" type="button" title="Fechar">✕</button>
+        </div>
+        <nav id="toc-list"></nav>
+        <h2 class="sidebar-subhead">Anotações deste capítulo</h2>
+        <ul id="annotation-list" class="annotation-list"></ul>
+        <p id="annotation-empty" class="muted small">Nenhuma anotação neste capítulo. Selecione um trecho do texto para anotar.</p>
+      </aside>
+
+      <div class="reader-main">
+        <div id="reading-container" class="reading-container">
+          <div id="page-content" class="page-content"></div>
+          <iframe id="fallback-frame" class="fallback-frame" sandbox="allow-same-origin" title="Capítulo" hidden></iframe>
+        </div>
+        <div id="selection-bar" class="selection-bar" hidden>
+          <button id="annotate-selection-btn" class="btn btn-primary btn-small" type="button">✎ Anotar seleção</button>
+        </div>
+        <footer class="chapter-nav">
+          <button id="prev-chapter" class="btn btn-ghost" type="button">← Anterior</button>
+          <div class="chapter-info">
+            <span id="chapter-title"></span>
+            <span id="chapter-counter" class="muted small"></span>
+          </div>
+          <button id="next-chapter" class="btn btn-ghost" type="button">Próximo →</button>
+        </footer>
+      </div>
+
+      <aside id="settings-panel" class="settings-panel" aria-label="Configurações de leitura" hidden>
+        <div class="sidebar-head">
+          <h2>Leitura</h2>
+          <button id="settings-close" class="icon-btn" type="button" title="Fechar">✕</button>
+        </div>
+        <label>Tema</label>
+        <div class="seg" id="theme-seg">
+          <button type="button" data-theme="light">Claro</button>
+          <button type="button" data-theme="sepia">Sépia</button>
+          <button type="button" data-theme="dark">Escuro</button>
+        </div>
+        <label for="font-family">Fonte</label>
+        <select id="font-family">
+          <option value="serif">Serifa (Georgia)</option>
+          <option value="sans">Sem serifa</option>
+          <option value="mono">Monospace</option>
+        </select>
+        <label for="font-size">Tamanho da fonte: <span id="font-size-value">18px</span></label>
+        <input id="font-size" type="range" min="14" max="28" step="1" value="18">
+        <label for="line-height">Altura da linha: <span id="line-height-value">1.8</span></label>
+        <input id="line-height" type="range" min="1.4" max="2.2" step="0.1" value="1.8">
+        <label for="margin">Margem lateral: <span id="margin-value">40px</span></label>
+        <input id="margin" type="range" min="16" max="96" step="4" value="40">
+        <label class="check"><input id="justify" type="checkbox"> Texto justificado</label>
+        <label>Modo</label>
+        <div class="seg" id="mode-seg">
+          <button type="button" data-mode="paginated">Paginado</button>
+          <button type="button" data-mode="scroll">Rolagem</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="/static/reader.js"></script>
+</body>
+</html>
